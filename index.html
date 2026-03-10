@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPU Scheduling Algorithms</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --bg2: #0f1218;
+    --bg3: #151922;
+    --border: #1e2530;
+    --border2: #2a3340;
+    --text: #c8d4e0;
+    --text2: #7a8fa8;
+    --text3: #4a5a6e;
+    --accent: #00d4ff;
+    --accent2: #0099bb;
+    --green: #00ff9d;
+    --orange: #ff8c42;
+    --red: #ff4d6d;
+    --purple: #b794f4;
+    --yellow: #ffd166;
+    --p0: #00d4ff; --p1: #00ff9d; --p2: #ff8c42; --p3: #b794f4; --p4: #ffd166; --p5: #ff4d6d;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* Scanlines overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: rgba(10,12,16,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+  }
+  nav .logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    white-space: nowrap;
+    margin-right: 2rem;
+    letter-spacing: 0.05em;
+  }
+  nav a {
+    color: var(--text2);
+    text-decoration: none;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 6px 14px;
+    border-radius: 4px;
+    white-space: nowrap;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+  nav a:hover { color: var(--accent); background: rgba(0,212,255,0.07); }
+
+  /* HERO */
+  .hero {
+    padding: 120px 2rem 80px;
+    max-width: 900px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .hero .tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    opacity: 0.8;
+  }
+  .hero h1 {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+    background: linear-gradient(135deg, #ffffff 0%, var(--accent) 60%, var(--purple) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    color: var(--text2);
+    font-size: 1.05rem;
+    max-width: 600px;
+    margin: 0 auto 2rem;
+    line-height: 1.8;
+  }
+  .toc-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 2rem;
+  }
+  .toc-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 8px 16px;
+    border: 1px solid var(--border2);
+    border-radius: 100px;
+    color: var(--text2);
+    text-decoration: none;
+    transition: all 0.2s;
+    background: var(--bg2);
+    letter-spacing: 0.04em;
+  }
+  .toc-pill:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.06); }
+
+  /* SECTION */
+  .algo-section {
+    max-width: 960px;
+    margin: 0 auto 6rem;
+    padding: 0 1.5rem;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.2);
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+  .section-header h2 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #fff;
+  }
+  .section-header .abbr {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text3);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .card.accent-left { border-left: 3px solid var(--accent); }
+  .card.green-left { border-left: 3px solid var(--green); }
+  .card.orange-left { border-left: 3px solid var(--orange); }
+  .card.purple-left { border-left: 3px solid var(--purple); }
+  .card-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.75rem;
+    opacity: 0.7;
+  }
+  .card-label.green { color: var(--green); }
+  .card-label.orange { color: var(--orange); }
+  .card-label.purple { color: var(--purple); }
+  .card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; color: #fff; }
+  .card p { color: var(--text2); line-height: 1.75; font-size: 0.9rem; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* FORMULA BOX */
+  .formula {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--green);
+    margin: 1rem 0;
+    line-height: 1.9;
+  }
+  .formula span { color: var(--text2); }
+
+  /* GANTT */
+  .gantt-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  .gantt-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .gantt-chart {
+    display: flex;
+    align-items: stretch;
+    min-height: 52px;
+    border-radius: 6px;
+    overflow: hidden;
+    min-width: 400px;
+  }
+  .gantt-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    border-right: 2px solid var(--bg);
+    transition: all 0.4s ease;
+    cursor: default;
+    position: relative;
+    min-width: 28px;
+  }
+  .gantt-block:last-child { border-right: none; }
+  .gantt-block .time-label {
+    position: absolute;
+    bottom: -20px;
+    left: 0;
+    font-size: 9px;
+    color: var(--text3);
+    font-weight: 400;
+  }
+  .gantt-times {
+    display: flex;
+    min-width: 400px;
+    margin-top: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text3);
+    position: relative;
+    height: 12px;
+  }
+
+  /* SIMULATOR */
+  .sim-container {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.25rem 0;
+  }
+  .sim-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sim-title::before {
+    content: '▶';
+    font-size: 8px;
+  }
+  .process-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    margin-bottom: 1rem;
+  }
+  .process-table th {
+    text-align: left;
+    padding: 8px 12px;
+    background: var(--bg3);
+    color: var(--text3);
+    font-weight: 500;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  .process-table td {
+    padding: 6px 12px;
+    border-bottom: 1px solid rgba(30,37,48,0.5);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .process-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .process-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  input[type="number"] {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 4px 8px;
+    width: 60px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="number"]:focus { border-color: var(--accent); }
+  .btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 9px 20px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .btn-primary:hover { background: #33ddff; transform: translateY(-1px); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 5px 12px; font-size: 10px; }
+  .sim-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+
+  /* METRICS */
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-top: 1rem;
+  }
+  .metric-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .metric-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .metric-val.green { color: var(--green); }
+  .metric-val.orange { color: var(--orange); }
+  .metric-label {
+    font-size: 10px;
+    color: var(--text3);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+
+  /* QUIZ */
+  .quiz-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.25rem 0;
+  }
+  .quiz-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--yellow);
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .quiz-title::before { content: '◆'; font-size: 8px; }
+  .quiz-q { font-size: 0.9rem; font-weight: 600; color: #fff; margin-bottom: 1rem; line-height: 1.5; }
+  .quiz-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1rem; }
+  .quiz-opt {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text2);
+    transition: all 0.2s;
+    font-family: 'JetBrains Mono', monospace;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .quiz-opt:hover:not(.disabled) { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.04); }
+  .quiz-opt.correct { border-color: var(--green); color: var(--green); background: rgba(0,255,157,0.05); }
+  .quiz-opt.wrong { border-color: var(--red); color: var(--red); background: rgba(255,77,109,0.05); }
+  .quiz-opt.disabled { cursor: default; }
+  .quiz-opt-key {
+    font-size: 9px;
+    background: var(--bg);
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border2);
+    color: var(--text3);
+    flex-shrink: 0;
+  }
+  .quiz-feedback {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    display: none;
+    line-height: 1.6;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.ok { background: rgba(0,255,157,0.06); border: 1px solid rgba(0,255,157,0.2); color: var(--green); }
+  .quiz-feedback.fail { background: rgba(255,77,109,0.06); border: 1px solid rgba(255,77,109,0.2); color: var(--red); }
+  .quiz-nav { display: flex; align-items: center; gap: 10px; margin-top: 1rem; }
+  .quiz-progress {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    margin-left: auto;
+  }
+
+  /* COMPARISON TABLE */
+  .comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    margin: 1rem 0;
+  }
+  .comp-table th {
+    background: var(--bg3);
+    color: var(--text3);
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 2px solid var(--border);
+  }
+  .comp-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    vertical-align: top;
+    line-height: 1.5;
+  }
+  .comp-table tr:hover td { background: rgba(255,255,255,0.015); }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  .badge-green { background: rgba(0,255,157,0.1); color: var(--green); border: 1px solid rgba(0,255,157,0.2); }
+  .badge-red { background: rgba(255,77,109,0.1); color: var(--red); border: 1px solid rgba(255,77,109,0.2); }
+  .badge-yellow { background: rgba(255,209,102,0.1); color: var(--yellow); border: 1px solid rgba(255,209,102,0.2); }
+  .badge-blue { background: rgba(0,212,255,0.1); color: var(--accent); border: 1px solid rgba(0,212,255,0.2); }
+
+  /* DIVIDER */
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 4rem 1.5rem;
+    max-width: 960px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* HIGHLIGHT */
+  .hl { color: var(--accent); font-weight: 600; }
+  .hl-g { color: var(--green); font-weight: 600; }
+  .hl-o { color: var(--orange); font-weight: 600; }
+  .hl-p { color: var(--purple); font-weight: 600; }
+
+  /* RR quantum input */
+  .rr-quantum-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .rr-quantum-wrap label { white-space: nowrap; }
+
+  /* MLQ visual */
+  .mlq-vis {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 1rem 0;
+  }
+  .mlq-queue {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .mlq-queue-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .mlq-queue-body {
+    padding: 12px 14px;
+    font-size: 12px;
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1.6;
+  }
+  .mlq-processes {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .mlq-proc {
+    padding: 4px 12px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 3rem 1rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.05em;
+    margin-top: 4rem;
+  }
+
+  /* animation */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .algo-section { animation: fadeInUp 0.5s ease both; }
+
+  /* Animated gantt */
+  @keyframes blockSlide {
+    from { transform: scaleX(0); transform-origin: left; }
+    to { transform: scaleX(1); transform-origin: left; }
+  }
+  .gantt-block.animate { animation: blockSlide 0.3s ease both; }
+
+  /* Stagger */
+  .algo-section:nth-child(1) { animation-delay: 0.05s; }
+  .algo-section:nth-child(2) { animation-delay: 0.1s; }
+  .algo-section:nth-child(3) { animation-delay: 0.15s; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">// cpu.scheduler</div>
+  <a href="#fcfs">FCFS</a>
+  <a href="#sjf">SJF</a>
+  <a href="#priority">Priority</a>
+  <a href="#rr">Round Robin</a>
+  <a href="#mlq">Multilevel Queue</a>
+  <a href="#comparison">Compare</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="tag">Operating Systems · CPU Scheduling</div>
+  <h1>How does the OS decide<br>what runs next?</h1>
+  <p>Every millisecond, your OS makes decisions about which process gets CPU time. These algorithms define the rules — and the tradeoffs. Explore, simulate, and internalize each one.</p>
+  <div class="toc-grid">
+    <a href="#fcfs" class="toc-pill">01 · FCFS</a>
+    <a href="#sjf" class="toc-pill">02 · SJF / SRTF</a>
+    <a href="#priority" class="toc-pill">03 · Priority</a>
+    <a href="#rr" class="toc-pill">04 · Round Robin</a>
+    <a href="#mlq" class="toc-pill">05 · Multilevel Queue</a>
+    <a href="#comparison" class="toc-pill">06 · Comparison</a>
+  </div>
+</section>
+
+<!-- ═══════════════════════ FCFS ═══════════════════════ -->
+<section class="algo-section" id="fcfs">
+  <div class="section-header">
+    <span class="section-num">01</span>
+    <h2>First Come, First Served</h2>
+    <span class="abbr">FCFS</span>
+  </div>
+
+  <div class="card accent-left">
+    <div class="card-label">Intuition</div>
+    <h3>The Supermarket Queue</h3>
+    <p>Imagine a single checkout lane — the first person in line gets served first. No skipping, no fast lane, no priority. Simple and fair in principle, but if someone with a cart full of 200 items is ahead of you with one item, you're waiting regardless. That's FCFS.</p>
+  </div>
+
+  <div class="card green-left">
+    <div class="card-label green">The Problem</div>
+    <h3>5 processes walk into the scheduler...</h3>
+    <p>P1 arrives at t=0 and needs 10ms. P2 arrives at t=1 needing 5ms. P3 arrives at t=2 needing 8ms. In what order do they run, and how long does each wait? Use the simulator below to find out.</p>
+  </div>
+
+  <!-- FCFS SIMULATOR -->
+  <div class="sim-container">
+    <div class="sim-title">Interactive Simulator</div>
+    <table class="process-table" id="fcfs-table">
+      <thead>
+        <tr>
+          <th>Process</th>
+          <th>Arrival Time</th>
+          <th>Burst Time</th>
+        </tr>
+      </thead>
+      <tbody id="fcfs-tbody"></tbody>
+    </table>
+    <div class="sim-controls">
+      <button class="btn btn-primary" onclick="runFCFS()">Run FCFS</button>
+      <button class="btn btn-ghost" onclick="addProcess('fcfs')">+ Add Process</button>
+      <button class="btn btn-ghost" onclick="resetSim('fcfs')">Reset</button>
+    </div>
+    <div class="gantt-wrap" id="fcfs-gantt" style="display:none">
+      <div class="gantt-label">Gantt Chart</div>
+      <div class="gantt-chart" id="fcfs-gantt-chart"></div>
+      <div class="gantt-times" id="fcfs-gantt-times"></div>
+    </div>
+    <div class="metrics-row" id="fcfs-metrics" style="display:none"></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-label">How it works</div>
+      <p>Processes are added to a FIFO queue as they arrive. The CPU picks the front of the queue and runs it to completion (non-preemptive). No context switches mid-execution.</p>
+    </div>
+    <div class="card">
+      <div class="card-label">Characteristics</div>
+      <p><span class="hl-g">Simple</span> to implement. <span class="hl-o">Convoy effect</span> is the major pitfall — a long process blocks all shorter ones behind it. Poor average waiting time in mixed workloads.</p>
+    </div>
+  </div>
+
+  <div class="formula">
+    <span>// Key metrics</span><br>
+    Waiting Time (Pᵢ)  = Start Time − Arrival Time<br>
+    Turnaround Time (Pᵢ) = Completion Time − Arrival Time<br>
+    Response Time (Pᵢ) = First CPU Time − Arrival Time<br>
+    <span>// Averages</span><br>
+    Avg WT = Σ(Waiting Times) / n
+  </div>
+
+  <!-- FCFS QUIZ -->
+  <div id="fcfs-quiz"></div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ═══════════════════════ SJF ═══════════════════════ -->
+<section class="algo-section" id="sjf">
+  <div class="section-header">
+    <span class="section-num">02</span>
+    <h2>Shortest Job First</h2>
+    <span class="abbr">SJF / SRTF</span>
+  </div>
+
+  <div class="card accent-left">
+    <div class="card-label">Intuition</div>
+    <h3>The Express Lane</h3>
+    <p>Some supermarkets have a "10 items or less" lane. By routing short jobs through first, you reduce the total time everyone spends waiting. SJF does exactly this — always run the process with the shortest burst time next. Mathematically, this gives the <span class="hl">optimal average waiting time</span>.</p>
+  </div>
+
+  <div class="card green-left">
+    <div class="card-label green">Non-preemptive vs Preemptive</div>
+    <h3>What happens when a shorter job arrives mid-execution?</h3>
+    <p><span class="hl">Non-preemptive SJF</span>: once a job starts, it finishes. A new shorter arrival waits. <span class="hl-g">Preemptive SJF (SRTF)</span>: if a new process arrives with a shorter remaining time than the current job, it preempts. Toggle the mode in the simulator to see the difference.</p>
+  </div>
+
+  <div class="sim-container">
+    <div class="sim-title">Interactive Simulator</div>
+    <div style="display:flex; gap:12px; margin-bottom:1rem;">
+      <label style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text2); display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="radio" name="sjf-mode" value="non-preemptive" checked onchange="sjfMode='non-preemptive'"> Non-Preemptive SJF
+      </label>
+      <label style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text2); display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="radio" name="sjf-mode" value="preemptive" onchange="sjfMode='preemptive'"> Preemptive (SRTF)
+      </label>
+    </div>
+    <table class="process-table">
+      <thead><tr><th>Process</th><th>Arrival Time</th><th>Burst Time</th></tr></thead>
+      <tbody id="sjf-tbody"></tbody>
+    </table>
+    <div class="sim-controls">
+      <button class="btn btn-primary" onclick="runSJF()">Run SJF</button>
+      <button class="btn btn-ghost" onclick="addProcess('sjf')">+ Add Process</button>
+      <button class="btn btn-ghost" onclick="resetSim('sjf')">Reset</button>
+    </div>
+    <div class="gantt-wrap" id="sjf-gantt" style="display:none">
+      <div class="gantt-label">Gantt Chart</div>
+      <div class="gantt-chart" id="sjf-gantt-chart"></div>
+      <div class="gantt-times" id="sjf-gantt-times"></div>
+    </div>
+    <div class="metrics-row" id="sjf-metrics" style="display:none"></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-label">Why it's optimal</div>
+      <p>SJF minimises average waiting time because it maximises throughput per unit time. Each short job unblocks faster, reducing the cascading delay for everything behind it. Provably optimal among all non-preemptive algorithms.</p>
+    </div>
+    <div class="card">
+      <div class="card-label orange">The catch</div>
+      <p><span class="hl-o">Starvation</span>: a long process may never run if short ones keep arriving. Also, <span class="hl-o">burst time is unknown</span> in practice — real OSes estimate it using exponential averaging of past bursts.</p>
+    </div>
+  </div>
+
+  <div class="formula">
+    <span>// Burst time estimation (exponential average)</span><br>
+    τₙ₊₁ = α · tₙ + (1 − α) · τₙ<br>
+    <span>// where tₙ = actual last burst, τₙ = previous estimate</span><br>
+    <span>// α ∈ [0,1] controls weight of recent history</span>
+  </div>
+
+  <div id="sjf-quiz"></div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ═══════════════════════ PRIORITY ═══════════════════════ -->
+<section class="algo-section" id="priority">
+  <div class="section-header">
+    <span class="section-num">03</span>
+    <h2>Priority Scheduling</h2>
+    <span class="abbr">PRIORITY</span>
+  </div>
+
+  <div class="card accent-left">
+    <div class="card-label">Intuition</div>
+    <h3>The Emergency Room</h3>
+    <p>In an ER, a patient with chest pain jumps ahead of a sprained ankle. Not unfair — just rational. Priority scheduling assigns each process a number; the highest priority runs first. An OS uses this to ensure critical system processes (e.g. interrupt handlers) always get CPU time before background tasks.</p>
+  </div>
+
+  <div class="card green-left">
+    <div class="card-label green">Aging — the starvation fix</div>
+    <h3>What if a low-priority process never runs?</h3>
+    <p>With <span class="hl-g">Aging</span>, a process's priority gradually increases the longer it waits. After enough time, even the lowest-priority job gets promoted to run. This prevents indefinite starvation elegantly.</p>
+  </div>
+
+  <div class="sim-container">
+    <div class="sim-title">Interactive Simulator</div>
+    <div style="display:flex; gap:12px; margin-bottom:1rem; flex-wrap:wrap;">
+      <label style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text2); display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="radio" name="pri-mode" value="non-preemptive" checked onchange="priMode='non-preemptive'"> Non-Preemptive
+      </label>
+      <label style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text2); display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="radio" name="pri-mode" value="preemptive" onchange="priMode='preemptive'"> Preemptive
+      </label>
+      <span style="font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text3); margin-left:1rem;">Lower number = Higher priority</span>
+    </div>
+    <table class="process-table">
+      <thead><tr><th>Process</th><th>Arrival Time</th><th>Burst Time</th><th>Priority</th></tr></thead>
+      <tbody id="pri-tbody"></tbody>
+    </table>
+    <div class="sim-controls">
+      <button class="btn btn-primary" onclick="runPriority()">Run Priority</button>
+      <button class="btn btn-ghost" onclick="addProcess('pri')">+ Add Process</button>
+      <button class="btn btn-ghost" onclick="resetSim('pri')">Reset</button>
+    </div>
+    <div class="gantt-wrap" id="pri-gantt" style="display:none">
+      <div class="gantt-label">Gantt Chart</div>
+      <div class="gantt-chart" id="pri-gantt-chart"></div>
+      <div class="gantt-times" id="pri-gantt-times"></div>
+    </div>
+    <div class="metrics-row" id="pri-metrics" style="display:none"></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-label">Internal vs External Priority</div>
+      <p><span class="hl">Internal</span>: set by the OS based on measurable factors — memory usage, I/O frequency, time limits. <span class="hl-g">External</span>: set by the user or admin, like `nice` values in Linux (range –20 to +19).</p>
+    </div>
+    <div class="card">
+      <div class="card-label orange">Starvation</div>
+      <p>A constant stream of high-priority processes can starve low-priority ones indefinitely. <span class="hl-g">Aging</span> is the standard solution: every T milliseconds, boost waiting processes' priority by 1.</p>
+    </div>
+  </div>
+
+  <div id="pri-quiz"></div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ═══════════════════════ ROUND ROBIN ═══════════════════════ -->
+<section class="algo-section" id="rr">
+  <div class="section-header">
+    <span class="section-num">04</span>
+    <h2>Round Robin</h2>
+    <span class="abbr">RR</span>
+  </div>
+
+  <div class="card accent-left">
+    <div class="card-label">Intuition</div>
+    <h3>Taking turns at the table</h3>
+    <p>In a board game, everyone gets one turn before anyone goes again. Round Robin applies this to processes — each gets a fixed time slice (quantum) before being preempted and sent to the back of the queue. It's the de-facto algorithm for <span class="hl">time-sharing systems</span>. Fair, responsive, but sensitive to quantum size.</p>
+  </div>
+
+  <div class="card green-left">
+    <div class="card-label green">The Quantum Tradeoff</div>
+    <h3>Small quantum vs Large quantum — which is better?</h3>
+    <p><span class="hl">Too small</span>: excessive context switches eat CPU time — overhead dominates. <span class="hl-o">Too large</span>: degenerates toward FCFS, response time suffers. The sweet spot is typically 10–100ms. Try different quanta in the simulator.</p>
+  </div>
+
+  <div class="sim-container">
+    <div class="sim-title">Interactive Simulator</div>
+    <div class="rr-quantum-wrap">
+      <label>Time Quantum (q):</label>
+      <input type="number" id="rr-quantum" value="3" min="1" max="20" style="width:70px;">
+      <span style="font-size:11px; color:var(--text3);">ms</span>
+    </div>
+    <table class="process-table">
+      <thead><tr><th>Process</th><th>Arrival Time</th><th>Burst Time</th></tr></thead>
+      <tbody id="rr-tbody"></tbody>
+    </table>
+    <div class="sim-controls">
+      <button class="btn btn-primary" onclick="runRR()">Run Round Robin</button>
+      <button class="btn btn-ghost" onclick="addProcess('rr')">+ Add Process</button>
+      <button class="btn btn-ghost" onclick="resetSim('rr')">Reset</button>
+    </div>
+    <div class="gantt-wrap" id="rr-gantt" style="display:none">
+      <div class="gantt-label">Gantt Chart</div>
+      <div class="gantt-chart" id="rr-gantt-chart"></div>
+      <div class="gantt-times" id="rr-gantt-times"></div>
+    </div>
+    <div class="metrics-row" id="rr-metrics" style="display:none"></div>
+  </div>
+
+  <div class="formula">
+    <span>// Context switch overhead</span><br>
+    Effective CPU Utilization = CPU Time / (CPU Time + n × Switch Overhead)<br>
+    <span>// Number of context switches ≈ Σ(ceil(Burst / q))</span><br>
+    <span>// Response time bounded by: (n−1) × q</span>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-label">Best for</div>
+      <p>Interactive systems, time-sharing OSes (Unix, Linux). Every process gets a guaranteed response time. No starvation by design — every process cycles through the queue.</p>
+    </div>
+    <div class="card">
+      <div class="card-label orange">Weakness</div>
+      <p>Higher average turnaround time than SJF for the same workload. Short jobs don't get preferential treatment — they may still wait for full quanta from other processes.</p>
+    </div>
+  </div>
+
+  <div id="rr-quiz"></div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ═══════════════════════ MLQ ═══════════════════════ -->
+<section class="algo-section" id="mlq">
+  <div class="section-header">
+    <span class="section-num">05</span>
+    <h2>Multilevel Queue</h2>
+    <span class="abbr">MLQ / MLFQ</span>
+  </div>
+
+  <div class="card accent-left">
+    <div class="card-label">Intuition</div>
+    <h3>The VIP boarding lanes</h3>
+    <p>Airlines have first class, business, economy — each boards separately, in order. MLQ creates multiple separate queues, each with its own scheduling algorithm and priority. A process is permanently assigned to a queue based on type. <span class="hl">MLFQ goes further</span>: processes move between queues based on behavior — CPU-heavy jobs get demoted, I/O-heavy jobs get promoted.</p>
+  </div>
+
+  <div class="card green-left">
+    <div class="card-label green">MLFQ — The smart evolution</div>
+    <h3>What if we don't know a job's type in advance?</h3>
+    <p>MLFQ learns. A new process starts at the highest-priority queue. If it uses its full quantum, it's CPU-intensive — demote it. If it yields early, it's I/O-intensive — keep it high. Over time the scheduler self-optimises without ever knowing burst times upfront.</p>
+  </div>
+
+  <!-- MLQ Visual -->
+  <div class="sim-container">
+    <div class="sim-title">Queue Structure Visualizer</div>
+    <div class="mlq-vis">
+      <div class="mlq-queue">
+        <div class="mlq-queue-header" style="background:rgba(0,212,255,0.08); color:var(--accent); border-bottom:1px solid rgba(0,212,255,0.15);">
+          <span>Queue 0 — System Processes</span>
+          <span style="font-size:10px; color:var(--text3);">Priority: HIGHEST · Algorithm: FCFS</span>
+        </div>
+        <div class="mlq-queue-body">
+          Kernel-level, OS services, interrupt handlers. Always preempt lower queues.
+          <div class="mlq-processes">
+            <span class="mlq-proc" style="background:rgba(0,212,255,0.12); color:var(--accent);">kernel_io</span>
+            <span class="mlq-proc" style="background:rgba(0,212,255,0.12); color:var(--accent);">irq_handler</span>
+          </div>
+        </div>
+      </div>
+      <div class="mlq-queue">
+        <div class="mlq-queue-header" style="background:rgba(0,255,157,0.07); color:var(--green); border-bottom:1px solid rgba(0,255,157,0.12);">
+          <span>Queue 1 — Interactive Processes</span>
+          <span style="font-size:10px; color:var(--text3);">Priority: HIGH · Algorithm: Round Robin (q=8ms)</span>
+        </div>
+        <div class="mlq-queue-body">
+          User-facing apps, shells, editors. Need low response time to feel snappy.
+          <div class="mlq-processes">
+            <span class="mlq-proc" style="background:rgba(0,255,157,0.1); color:var(--green);">browser</span>
+            <span class="mlq-proc" style="background:rgba(0,255,157,0.1); color:var(--green);">terminal</span>
+            <span class="mlq-proc" style="background:rgba(0,255,157,0.1); color:var(--green);">editor</span>
+          </div>
+        </div>
+      </div>
+      <div class="mlq-queue">
+        <div class="mlq-queue-header" style="background:rgba(255,209,102,0.07); color:var(--yellow); border-bottom:1px solid rgba(255,209,102,0.12);">
+          <span>Queue 2 — Interactive Editing</span>
+          <span style="font-size:10px; color:var(--text3);">Priority: MEDIUM · Algorithm: Round Robin (q=16ms)</span>
+        </div>
+        <div class="mlq-queue-body">
+          Moderate CPU processes with occasional user interaction.
+          <div class="mlq-processes">
+            <span class="mlq-proc" style="background:rgba(255,209,102,0.1); color:var(--yellow);">ide_lint</span>
+            <span class="mlq-proc" style="background:rgba(255,209,102,0.1); color:var(--yellow);">git_diff</span>
+          </div>
+        </div>
+      </div>
+      <div class="mlq-queue">
+        <div class="mlq-queue-header" style="background:rgba(255,77,109,0.07); color:var(--red); border-bottom:1px solid rgba(255,77,109,0.12);">
+          <span>Queue 3 — Batch Processes</span>
+          <span style="font-size:10px; color:var(--text3);">Priority: LOW · Algorithm: FCFS</span>
+        </div>
+        <div class="mlq-queue-body">
+          Background jobs, compilations, backups. Run when CPU is idle from higher queues.
+          <div class="mlq-processes">
+            <span class="mlq-proc" style="background:rgba(255,77,109,0.1); color:var(--red);">gcc_build</span>
+            <span class="mlq-proc" style="background:rgba(255,77,109,0.1); color:var(--red);">backup_cron</span>
+            <span class="mlq-proc" style="background:rgba(255,77,109,0.1); color:var(--red);">index_db</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MLFQ demotion diagram -->
+    <div style="margin-top:1.5rem; padding:1.25rem; background:var(--bg3); border-radius:8px; border:1px solid var(--border);">
+      <div class="gantt-label" style="margin-bottom:1rem;">MLFQ Demotion Logic</div>
+      <div style="display:flex; flex-direction:column; gap:6px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text2);">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="color:var(--accent); min-width:60px;">Q0 (q=8)</span>
+          <span>→</span>
+          <span style="color:var(--text3);">Process uses full quantum →</span>
+          <span style="color:var(--orange);">demote to Q1</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="color:var(--green); min-width:60px;">Q1 (q=16)</span>
+          <span>→</span>
+          <span style="color:var(--text3);">Process uses full quantum →</span>
+          <span style="color:var(--orange);">demote to Q2</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="color:var(--yellow); min-width:60px;">Q2 (q=32)</span>
+          <span>→</span>
+          <span style="color:var(--text3);">Stays here until done or</span>
+          <span style="color:var(--green); margin-left:4px;">aging promotes it back up</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-label">MLQ key rule</div>
+      <p>Processes <strong style="color:#fff">cannot move</strong> between queues. The queue is determined at birth — based on process type (interactive, batch, real-time). Simple but inflexible. Each queue has absolute priority over queues below it.</p>
+    </div>
+    <div class="card">
+      <div class="card-label green">MLFQ improvement</div>
+      <p>Processes <span class="hl-g">can move</span> between queues based on observed behavior. A job that keeps using full quanta drifts down; one that voluntarily yields (I/O wait) stays high. Used in Linux CFS, Windows scheduler, macOS.</p>
+    </div>
+  </div>
+
+  <div id="mlq-quiz"></div>
+</section>
+
+<hr class="section-divider">
+
+<!-- ═══════════════════════ COMPARISON ═══════════════════════ -->
+<section class="algo-section" id="comparison">
+  <div class="section-header">
+    <span class="section-num">06</span>
+    <h2>Algorithm Comparison</h2>
+    <span class="abbr">AT A GLANCE</span>
+  </div>
+
+  <div class="card">
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th>Algorithm</th>
+          <th>Preemptive?</th>
+          <th>Starvation?</th>
+          <th>Avg WT</th>
+          <th>Overhead</th>
+          <th>Best For</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="color:#fff; font-weight:600;">FCFS</td>
+          <td><span class="badge badge-red">No</span></td>
+          <td><span class="badge badge-green">No</span></td>
+          <td><span class="badge badge-red">High</span></td>
+          <td><span class="badge badge-green">Minimal</span></td>
+          <td style="color:var(--text2);">Batch systems, simple queues</td>
+        </tr>
+        <tr>
+          <td style="color:#fff; font-weight:600;">SJF</td>
+          <td><span class="badge badge-red">No</span></td>
+          <td><span class="badge badge-red">Yes</span></td>
+          <td><span class="badge badge-green">Optimal</span></td>
+          <td><span class="badge badge-green">Low</span></td>
+          <td style="color:var(--text2);">Batch, known burst times</td>
+        </tr>
+        <tr>
+          <td style="color:#fff; font-weight:600;">SRTF</td>
+          <td><span class="badge badge-green">Yes</span></td>
+          <td><span class="badge badge-red">Yes</span></td>
+          <td><span class="badge badge-green">Optimal</span></td>
+          <td><span class="badge badge-yellow">Medium</span></td>
+          <td style="color:var(--text2);">Theoretical optimum baseline</td>
+        </tr>
+        <tr>
+          <td style="color:#fff; font-weight:600;">Priority</td>
+          <td><span class="badge badge-yellow">Both</span></td>
+          <td><span class="badge badge-red">Yes</span></td>
+          <td><span class="badge badge-yellow">Medium</span></td>
+          <td><span class="badge badge-yellow">Medium</span></td>
+          <td style="color:var(--text2);">Real-time, OS system tasks</td>
+        </tr>
+        <tr>
+          <td style="color:#fff; font-weight:600;">Round Robin</td>
+          <td><span class="badge badge-green">Yes</span></td>
+          <td><span class="badge badge-green">No</span></td>
+          <td><span class="badge badge-yellow">Medium</span></td>
+          <td><span class="badge badge-yellow">Medium</span></td>
+          <td style="color:var(--text2);">Time-sharing, interactive</td>
+        </tr>
+        <tr>
+          <td style="color:#fff; font-weight:600;">MLQ</td>
+          <td><span class="badge badge-green">Yes</span></td>
+          <td><span class="badge badge-red">Possible</span></td>
+          <td><span class="badge badge-blue">Varies</span></td>
+          <td><span class="badge badge-yellow">Medium</span></td>
+          <td style="color:var(--text2);">General-purpose OS</td>
+        </tr>
+        <tr>
+          <td style="color:#fff; font-weight:600;">MLFQ</td>
+          <td><span class="badge badge-green">Yes</span></td>
+          <td><span class="badge badge-green">No (aging)</span></td>
+          <td><span class="badge badge-green">Low</span></td>
+          <td><span class="badge badge-red">High</span></td>
+          <td style="color:var(--text2);">Modern OS schedulers</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card accent-left" style="margin-top:1rem;">
+    <div class="card-label">Real world</div>
+    <h3>What does Linux actually use?</h3>
+    <p>Linux uses the <span class="hl">Completely Fair Scheduler (CFS)</span> since kernel 2.6.23. It doesn't use traditional queues — instead, processes are stored in a red-black tree ordered by <em>virtual runtime</em>. The process with the least CPU time always runs next, which approximates ideal fair-share scheduling. For real-time tasks, Linux also implements SCHED_FIFO (priority) and SCHED_RR (round robin) at higher priority levels.</p>
+  </div>
+</section>
+
+<footer>// cpu.scheduler · built for learning · all simulations run client-side</footer>
+
+<script>
+// ═══════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════
+const COLORS   = ['#00d4ff','#00ff9d','#ff8c42','#b794f4','#ffd166','#ff4d6d'];
+const BGCOLORS = ['rgba(0,212,255,0.18)','rgba(0,255,157,0.18)','rgba(255,140,66,0.18)',
+                  'rgba(183,148,244,0.18)','rgba(255,209,102,0.18)','rgba(255,77,109,0.18)'];
+
+const DEFAULTS = {
+  fcfs: [{name:'P1',at:0,bt:8},{name:'P2',at:1,bt:4},{name:'P3',at:2,bt:9},{name:'P4',at:3,bt:5}],
+  sjf:  [{name:'P1',at:0,bt:8},{name:'P2',at:1,bt:4},{name:'P3',at:2,bt:9},{name:'P4',at:3,bt:5}],
+  pri:  [{name:'P1',at:0,bt:8,pri:2},{name:'P2',at:1,bt:4,pri:1},{name:'P3',at:2,bt:9,pri:3},{name:'P4',at:3,bt:5,pri:2}],
+  rr:   [{name:'P1',at:0,bt:8},{name:'P2',at:1,bt:4},{name:'P3',at:2,bt:9},{name:'P4',at:3,bt:5}],
+};
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let processes = JSON.parse(JSON.stringify(DEFAULTS));
+let sjfMode = 'non-preemptive';
+let priMode = 'non-preemptive';
+
+// ═══════════════════════════════════════════════
+//  TABLE RENDERING
+// ═══════════════════════════════════════════════
+function initTable(type) {
+  const tbody = document.getElementById(type + '-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  processes[type].forEach(function(p, i) {
+    const hasPri = (type === 'pri');
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><span class="process-dot" style="background:' + COLORS[i % 6] + '"></span>' +
+      '<span style="font-family:\'JetBrains Mono\',monospace;font-size:12px;">' + p.name + '</span></td>' +
+      '<td><input type="number" value="' + p.at + '" min="0" max="99" ' +
+        'onchange="updateProc(\'' + type + '\',' + i + ',\'at\',+this.value)"></td>' +
+      '<td><input type="number" value="' + p.bt + '" min="1" max="99" ' +
+        'onchange="updateProc(\'' + type + '\',' + i + ',\'bt\',+this.value)"></td>' +
+      (hasPri
+        ? '<td><input type="number" value="' + (p.pri || 1) + '" min="1" max="10" ' +
+          'onchange="updateProc(\'' + type + '\',' + i + ',\'pri\',+this.value)"></td>'
+        : '') +
+      '<td><button class="btn btn-ghost btn-sm" onclick="removeProcess(\'' + type + '\',' + i + ')">✕</button></td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function updateProc(type, idx, field, val) {
+  processes[type][idx][field] = val;
+}
+
+function addProcess(type) {
+  const n = processes[type].length;
+  if (n >= 6) return;
+  const p = { name: 'P' + (n + 1), at: n, bt: Math.floor(Math.random() * 7) + 2 };
+  if (type === 'pri') p.pri = Math.floor(Math.random() * 4) + 1;
+  processes[type].push(p);
+  initTable(type);
+}
+
+function removeProcess(type, idx) {
+  if (processes[type].length <= 2) return;
+  processes[type].splice(idx, 1);
+  processes[type].forEach(function(p, i) { p.name = 'P' + (i + 1); });
+  initTable(type);
+}
+
+function resetSim(type) {
+  processes[type] = JSON.parse(JSON.stringify(DEFAULTS[type]));
+  initTable(type);
+  var g = document.getElementById(type + '-gantt');
+  var m = document.getElementById(type + '-metrics');
+  if (g) g.style.display = 'none';
+  if (m) { m.style.display = 'none'; m.innerHTML = ''; }
+}
+
+// ═══════════════════════════════════════════════
+//  GANTT RENDERER
+// ═══════════════════════════════════════════════
+function renderGantt(chartId, timesId, ganttId, schedule, procs) {
+  if (!schedule || schedule.length === 0) return;
+  var total = schedule[schedule.length - 1].end;
+  if (total === 0) return;
+
+  var chart = document.getElementById(chartId);
+  var times = document.getElementById(timesId);
+  var gantt = document.getElementById(ganttId);
+  if (!chart || !times || !gantt) return;
+
+  chart.innerHTML = '';
+  times.innerHTML = '';
+  gantt.style.display = 'block';
+
+  schedule.forEach(function(seg, i) {
+    var pct = ((seg.end - seg.start) / total * 100).toFixed(2);
+    var pi = procs.findIndex(function(p) { return p.name === seg.name; });
+    if (pi < 0) pi = 0;
+    var div = document.createElement('div');
+    div.className = 'gantt-block animate';
+    div.style.cssText = 'width:' + pct + '%;background:' + BGCOLORS[pi % 6] +
+      ';color:' + COLORS[pi % 6] + ';animation-delay:' + (i * 0.05) + 's';
+    div.textContent = seg.name;
+    chart.appendChild(div);
+  });
+
+  // deduplicated time markers
+  var seen = {};
+  var markers = [];
+  schedule.forEach(function(s) {
+    if (!seen[s.start]) { seen[s.start] = true; markers.push(s.start); }
+    if (!seen[s.end])   { seen[s.end]   = true; markers.push(s.end);   }
+  });
+  markers.sort(function(a, b) { return a - b; });
+  markers.forEach(function(t) {
+    var span = document.createElement('span');
+    span.style.cssText = 'position:absolute;left:' + (t / total * 100).toFixed(2) +
+      '%;transform:translateX(-50%)';
+    span.textContent = t;
+    times.appendChild(span);
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  METRICS
+// ═══════════════════════════════════════════════
+function renderMetrics(metricsId, procs, schedule) {
+  var container = document.getElementById(metricsId);
+  if (!container || !schedule || schedule.length === 0) return;
+
+  var totalWT = 0, totalTAT = 0;
+  var results = procs.map(function(p) {
+    var segs = schedule.filter(function(s) { return s.name === p.name; });
+    if (segs.length === 0) return { name: p.name, wt: 0, tat: 0 };
+    var completion = Math.max.apply(null, segs.map(function(s) { return s.end; }));
+    var tat = completion - p.at;
+    var wt  = tat - p.bt;
+    totalWT  += wt;
+    totalTAT += tat;
+    return { name: p.name, wt: wt, tat: tat };
+  });
+
+  var n = procs.length;
+  var avgWT  = (totalWT  / n).toFixed(2);
+  var avgTAT = (totalTAT / n).toFixed(2);
+  var makespan = schedule[schedule.length - 1].end;
+  var throughput = (n / makespan).toFixed(3);
+
+  var perProcess = results.map(function(r) {
+    return '<td style="padding:5px 10px;color:var(--text2)">WT:<span style="color:var(--accent);font-weight:600"> ' +
+      r.wt + '</span><br>TAT:<span style="color:var(--green);font-weight:600"> ' + r.tat + '</span></td>';
+  }).join('');
+
+  container.style.display = 'grid';
+  container.innerHTML =
+    '<div class="metric-card"><div class="metric-val">' + avgWT + '</div><div class="metric-label">Avg Wait (ms)</div></div>' +
+    '<div class="metric-card"><div class="metric-val green">' + avgTAT + '</div><div class="metric-label">Avg Turnaround</div></div>' +
+    '<div class="metric-card"><div class="metric-val orange">' + throughput + '</div><div class="metric-label">Throughput (p/ms)</div></div>' +
+    '<div class="metric-card" style="grid-column:1/-1;overflow-x:auto">' +
+      '<table style="width:100%;font-family:\'JetBrains Mono\',monospace;font-size:11px;border-collapse:collapse;min-width:300px">' +
+        '<tr>' + results.map(function(r){return '<th style="padding:5px 10px;color:var(--text3);text-align:left">'+r.name+'</th>';}).join('') + '</tr>' +
+        '<tr>' + perProcess + '</tr>' +
+      '</table>' +
+    '</div>';
+}
+
+// ═══════════════════════════════════════════════
+//  MERGE CONSECUTIVE SEGMENTS (helper)
+// ═══════════════════════════════════════════════
+function mergeSegs(schedule) {
+  var merged = [];
+  schedule.forEach(function(s) {
+    var last = merged[merged.length - 1];
+    if (last && last.name === s.name && last.end === s.start) {
+      last.end = s.end;
+    } else {
+      merged.push({ name: s.name, start: s.start, end: s.end });
+    }
+  });
+  return merged;
+}
+
+// ═══════════════════════════════════════════════
+//  FCFS
+// ═══════════════════════════════════════════════
+function runFCFS() {
+  var procs = JSON.parse(JSON.stringify(processes.fcfs));
+  procs.sort(function(a, b) { return a.at - b.at || a.name.localeCompare(b.name); });
+  var schedule = [];
+  var t = 0;
+  procs.forEach(function(p) {
+    if (t < p.at) t = p.at;
+    schedule.push({ name: p.name, start: t, end: t + p.bt });
+    t += p.bt;
+  });
+  renderGantt('fcfs-gantt-chart', 'fcfs-gantt-times', 'fcfs-gantt', schedule, processes.fcfs);
+  renderMetrics('fcfs-metrics', processes.fcfs, schedule);
+}
+
+// ═══════════════════════════════════════════════
+//  SJF (non-preemptive) + SRTF (preemptive)
+// ═══════════════════════════════════════════════
+function runSJF() {
+  var procs = JSON.parse(JSON.stringify(processes.sjf));
+  var schedule = [];
+
+  if (sjfMode === 'non-preemptive') {
+    var pool = procs.map(function(p) { return Object.assign({}, p, { done: false }); });
+    var t = 0, done = 0;
+    while (done < pool.length) {
+      var avail = pool.filter(function(p) { return !p.done && p.at <= t; });
+      if (avail.length === 0) { t++; continue; }
+      avail.sort(function(a, b) { return a.bt - b.bt || a.at - b.at; });
+      var p = avail[0];
+      schedule.push({ name: p.name, start: t, end: t + p.bt });
+      t += p.bt;
+      p.done = true;
+      done++;
+    }
+  } else {
+    // SRTF — tick-by-tick simulation
+    var pool = procs.map(function(p) { return Object.assign({}, p, { rem: p.bt, done: false }); });
+    var maxT = procs.reduce(function(s, p) { return s + p.bt; }, 0) +
+               Math.max.apply(null, procs.map(function(p) { return p.at; })) + 1;
+    var t = 0, done = 0;
+    var raw = [];
+    while (done < pool.length && t <= maxT) {
+      var avail = pool.filter(function(p) { return !p.done && p.at <= t; });
+      if (avail.length === 0) { t++; continue; }
+      avail.sort(function(a, b) { return a.rem - b.rem || a.at - b.at; });
+      var cur = avail[0];
+      raw.push({ name: cur.name, start: t, end: t + 1 });
+      cur.rem--;
+      if (cur.rem === 0) { cur.done = true; done++; }
+      t++;
+    }
+    schedule = mergeSegs(raw);
+  }
+
+  renderGantt('sjf-gantt-chart', 'sjf-gantt-times', 'sjf-gantt', schedule, processes.sjf);
+  renderMetrics('sjf-metrics', processes.sjf, schedule);
+}
+
+// ═══════════════════════════════════════════════
+//  PRIORITY
+// ═══════════════════════════════════════════════
+function runPriority() {
+  var procs = JSON.parse(JSON.stringify(processes.pri));
+  var schedule = [];
+
+  if (priMode === 'non-preemptive') {
+    var pool = procs.map(function(p) { return Object.assign({}, p, { done: false }); });
+    var t = 0, done = 0;
+    while (done < pool.length) {
+      var avail = pool.filter(function(p) { return !p.done && p.at <= t; });
+      if (avail.length === 0) { t++; continue; }
+      avail.sort(function(a, b) { return a.pri - b.pri || a.at - b.at; });
+      var p = avail[0];
+      schedule.push({ name: p.name, start: t, end: t + p.bt });
+      t += p.bt;
+      p.done = true;
+      done++;
+    }
+  } else {
+    var pool = procs.map(function(p) { return Object.assign({}, p, { rem: p.bt, done: false }); });
+    var maxT = procs.reduce(function(s, p) { return s + p.bt; }, 0) +
+               Math.max.apply(null, procs.map(function(p) { return p.at; })) + 1;
+    var t = 0, done = 0;
+    var raw = [];
+    while (done < pool.length && t <= maxT) {
+      var avail = pool.filter(function(p) { return !p.done && p.at <= t; });
+      if (avail.length === 0) { t++; continue; }
+      avail.sort(function(a, b) { return a.pri - b.pri || a.at - b.at; });
+      var cur = avail[0];
+      raw.push({ name: cur.name, start: t, end: t + 1 });
+      cur.rem--;
+      if (cur.rem === 0) { cur.done = true; done++; }
+      t++;
+    }
+    schedule = mergeSegs(raw);
+  }
+
+  renderGantt('pri-gantt-chart', 'pri-gantt-times', 'pri-gantt', schedule, processes.pri);
+  renderMetrics('pri-metrics', processes.pri, schedule);
+}
+
+// ═══════════════════════════════════════════════
+//  ROUND ROBIN
+// ═══════════════════════════════════════════════
+function runRR() {
+  var q = parseInt(document.getElementById('rr-quantum').value, 10) || 3;
+  var procs = JSON.parse(JSON.stringify(processes.rr));
+
+  // Build working copies sorted by arrival time
+  var pool = procs
+    .map(function(p, i) { return { name: p.name, at: p.at, bt: p.bt, rem: p.bt, origIdx: i }; })
+    .sort(function(a, b) { return a.at - b.at || a.name.localeCompare(b.name); });
+
+  var schedule = [];
+  var t = 0;
+  var readyQ = [];       // indices into pool that are ready
+  var inQueue = [];      // track which pool entries have been enqueued
+  for (var k = 0; k < pool.length; k++) inQueue.push(false);
+
+  // Enqueue all processes that arrive at t=0 (or the earliest arrival)
+  var firstArrival = pool[0].at;
+  t = firstArrival;
+
+  function enqueueArrivals(time) {
+    pool.forEach(function(p, idx) {
+      if (!inQueue[idx] && p.at <= time) {
+        readyQ.push(idx);
+        inQueue[idx] = true;
+      }
+    });
+  }
+
+  enqueueArrivals(t);
+
+  var safetyMax = pool.reduce(function(s, p) { return s + p.bt; }, 0) * 2 + 100;
+
+  while (readyQ.length > 0 && safetyMax-- > 0) {
+    var idx = readyQ.shift();
+    var p = pool[idx];
+
+    // If CPU has been idle, jump to process arrival
+    if (t < p.at) t = p.at;
+
+    var slice = Math.min(q, p.rem);
+    schedule.push({ name: p.name, start: t, end: t + slice });
+    t += slice;
+    p.rem -= slice;
+
+    // Enqueue any new arrivals that have occurred by now
+    enqueueArrivals(t);
+
+    // Re-enqueue this process if it still has work
+    if (p.rem > 0) {
+      readyQ.push(idx);
+    }
+
+    // If queue is empty but some processes haven't arrived yet, advance time
+    if (readyQ.length === 0) {
+      var next = pool.find(function(pp, ii) { return !inQueue[ii]; });
+      if (next) {
+        t = next.at;
+        enqueueArrivals(t);
+      }
+    }
+  }
+
+  renderGantt('rr-gantt-chart', 'rr-gantt-times', 'rr-gantt', schedule, processes.rr);
+  renderMetrics('rr-metrics', processes.rr, schedule);
+}
+
+// ═══════════════════════════════════════════════
+//  QUIZ ENGINE  (completely rewritten — no closure bugs)
+// ═══════════════════════════════════════════════
+var quizData = {
+  fcfs: [
+    {
+      q: 'Processes P1 (burst=5), P2 (burst=3), P3 (burst=8) all arrive at t=0. What is the average waiting time with FCFS?',
+      opts: ['2.67 ms', '4.33 ms', '5.33 ms', '8 ms'],
+      ans: 1,
+      explain: 'FCFS runs P1→P2→P3. Waiting: P1=0, P2=5, P3=8. Average = (0+5+8)/3 = 13/3 ≈ 4.33 ms.'
+    },
+    {
+      q: "The 'convoy effect' in FCFS refers to:",
+      opts: ['Processes arriving in bursts', 'Short processes stuck waiting behind one long process', 'CPU running idle despite ready processes', 'Multiple CPUs sharing a single queue'],
+      ans: 1,
+      explain: 'A single long CPU-bound process blocks many shorter processes behind it — like a slow truck holding up traffic on a one-lane road.'
+    },
+    {
+      q: 'FCFS is a preemptive scheduling algorithm — true or false?',
+      opts: ['True', 'False'],
+      ans: 1,
+      explain: 'FCFS is non-preemptive. Once a process starts executing it runs to completion. No process can interrupt it.'
+    }
+  ],
+  sjf: [
+    {
+      q: 'Why does SJF achieve the minimum average waiting time among non-preemptive algorithms?',
+      opts: [
+        'It runs processes in arrival order',
+        'Running shorter jobs first reduces the cumulative wait for all remaining jobs',
+        'It uses a time quantum to switch between processes',
+        'It predicts future burst times accurately'
+      ],
+      ans: 1,
+      explain: 'Provable by exchange argument: swapping any two adjacent jobs so the shorter one goes first always reduces or keeps equal the total waiting time.'
+    },
+    {
+      q: 'A 100ms process is perpetually skipped because 1ms jobs keep arriving. This is:',
+      opts: ['Convoy effect', 'Thrashing', 'Starvation', 'Context switch overhead'],
+      ans: 2,
+      explain: 'Starvation — a process waits indefinitely as higher-priority or shorter jobs keep taking the CPU. Aging (gradually boosting priority) is the standard fix.'
+    },
+    {
+      q: 'In SRTF (preemptive SJF), a process with 4ms remaining is running. A new process with burst 3ms arrives. What happens?',
+      opts: [
+        'Nothing — the running process continues',
+        'The running process is immediately preempted',
+        'The new process waits until the running one finishes',
+        'Both processes share the CPU'
+      ],
+      ans: 1,
+      explain: 'SRTF preempts whenever a newly arrived process has shorter remaining time. Since 3 < 4, the new process takes the CPU immediately.'
+    }
+  ],
+  pri: [
+    {
+      q: 'Two processes have the same priority number. Which runs first?',
+      opts: [
+        'The one with the shorter burst time',
+        'The one that arrived first (FCFS tiebreak)',
+        'They run in parallel',
+        'The one with the lower process ID'
+      ],
+      ans: 1,
+      explain: 'Arrival time is the standard tiebreaker when priorities are equal, effectively applying FCFS within a priority level.'
+    },
+    {
+      q: 'Aging in priority scheduling means:',
+      opts: [
+        'Killing processes that have been waiting too long',
+        'Gradually increasing the priority of waiting processes over time',
+        'Decreasing process priority as it ages',
+        'Grouping processes by creation date'
+      ],
+      ans: 1,
+      explain: 'Aging prevents starvation: every T units of waiting time, a process gets its priority boosted. Eventually even the lowest-priority job gets promoted high enough to run.'
+    },
+    {
+      q: "In Linux, a process with nice=−20 vs nice=+19 — which gets more CPU time?",
+      opts: ['nice=+19', 'nice=−20', 'They get equal CPU time', 'Depends on burst time'],
+      ans: 1,
+      explain: 'Lower nice values = higher priority in Linux. nice=−20 is the maximum priority; nice=+19 is the lowest. A "nice" process voluntarily yields CPU to others.'
+    }
+  ],
+  rr: [
+    {
+      q: 'With quantum q=4ms and 3 processes each needing 12ms (all arrive at t=0), how many total time slices are executed?',
+      opts: ['3', '6', '9', '12'],
+      ans: 2,
+      explain: 'Each process needs 12/4 = 3 slices. 3 processes × 3 slices = 9 total time slices.'
+    },
+    {
+      q: 'If the Round Robin quantum is larger than every process burst time, RR degenerates into:',
+      opts: ['SJF', 'Priority Scheduling', 'FCFS', 'SRTF'],
+      ans: 2,
+      explain: 'Each process runs to completion in a single slice before the next is picked — exactly FCFS behaviour.'
+    },
+    {
+      q: 'Round Robin guarantees no starvation because:',
+      opts: [
+        'It always picks the shortest job',
+        'Every process gets CPU time within a bounded (n−1)×q wait',
+        'It ages process priorities automatically',
+        'It uses separate queues per process type'
+      ],
+      ans: 1,
+      explain: 'With n processes and quantum q, any process waits at most (n−1)×q ms before its next turn. The wait is bounded, so starvation is impossible.'
+    }
+  ],
+  mlq: [
+    {
+      q: 'The key difference between MLQ and MLFQ is:',
+      opts: [
+        'MLQ uses Round Robin; MLFQ uses FCFS',
+        'MLQ assigns processes to queues permanently; MLFQ lets them migrate between queues',
+        'MLQ is preemptive; MLFQ is non-preemptive',
+        'MLFQ has only one queue'
+      ],
+      ans: 1,
+      explain: 'MLQ: fixed assignment — process type determines queue at creation. MLFQ: dynamic — processes move based on observed CPU behaviour. MLFQ is what modern OSes (Linux, Windows, macOS) use.'
+    },
+    {
+      q: 'In MLFQ, a CPU-bound process that always uses its full time quantum will:',
+      opts: [
+        'Stay in the highest priority queue',
+        'Gradually be demoted to lower priority queues',
+        'Be terminated after exceeding limits',
+        'Get extra CPU time as a reward'
+      ],
+      ans: 1,
+      explain: 'Consuming the full quantum signals CPU-hungry behaviour → demotion. This frees high-priority slots for I/O-bound interactive processes that need fast response times.'
+    }
+  ]
+};
+
+// Quiz state per section
+var quizState = {};
+
+function buildQuiz(type) {
+  var container = document.getElementById(type + '-quiz');
+  if (!container) return;
+  var questions = quizData[type];
+  if (!questions) return;
+
+  quizState[type] = { current: 0, score: 0 };
+  renderQuestion(type);
+}
+
+function renderQuestion(type) {
+  var container = document.getElementById(type + '-quiz');
+  var state = quizState[type];
+  var questions = quizData[type];
+  var q = questions[state.current];
+
+  var optsHTML = q.opts.map(function(o, i) {
+    return '<div class="quiz-opt" id="qopt-' + type + '-' + i + '" ' +
+      'onclick="handleAnswer(\'' + type + '\',' + i + ')">' +
+      '<span class="quiz-opt-key">' + String.fromCharCode(65 + i) + '</span>' + o +
+      '</div>';
+  }).join('');
+
+  container.innerHTML =
+    '<div class="quiz-wrap">' +
+      '<div class="quiz-title">Quick Check</div>' +
+      '<div class="quiz-q">Q' + (state.current + 1) + '. ' + q.q + '</div>' +
+      '<div class="quiz-opts">' + optsHTML + '</div>' +
+      '<div class="quiz-feedback" id="qfb-' + type + '"></div>' +
+      '<div class="quiz-nav">' +
+        '<button class="btn btn-ghost btn-sm" id="qnext-' + type + '" ' +
+          'style="display:none" onclick="advanceQuiz(\'' + type + '\')">Next →</button>' +
+        '<span class="quiz-progress">' +
+          (state.current + 1) + ' / ' + questions.length + ' · Score: ' + state.score +
+        '</span>' +
+      '</div>' +
+    '</div>';
+}
+
+function handleAnswer(type, chosen) {
+  var state = quizState[type];
+  var questions = quizData[type];
+  var correct = questions[state.current].ans;
+  var explain = questions[state.current].explain;
+
+  // Disable all options
+  var opts = document.querySelectorAll('#' + type + '-quiz .quiz-opt');
+  opts.forEach(function(o) { o.classList.add('disabled'); o.onclick = null; });
+
+  // Mark chosen and correct
+  if (chosen === correct) {
+    opts[chosen].classList.add('correct');
+    state.score++;
+  } else {
+    opts[chosen].classList.add('wrong');
+    opts[correct].classList.add('correct');
+  }
+
+  // Show feedback
+  var fb = document.getElementById('qfb-' + type);
+  if (fb) {
+    fb.textContent = (chosen === correct ? '✓ Correct!  ' : '✗ Not quite.  ') + explain;
+    fb.className = 'quiz-feedback show ' + (chosen === correct ? 'ok' : 'fail');
+  }
+
+  // Show next button
+  var nb = document.getElementById('qnext-' + type);
+  if (nb) nb.style.display = 'inline-block';
+}
+
+function advanceQuiz(type) {
+  var state = quizState[type];
+  var questions = quizData[type];
+  state.current++;
+
+  if (state.current >= questions.length) {
+    showQuizResult(type);
+    return;
+  }
+  renderQuestion(type);
+}
+
+function showQuizResult(type) {
+  var container = document.getElementById(type + '-quiz');
+  var state = quizState[type];
+  var n = quizData[type].length;
+  var color = state.score === n ? 'var(--green)' : state.score >= n / 2 ? 'var(--yellow)' : 'var(--red)';
+  var msg   = state.score === n ? 'Perfect — you nailed it.' :
+              state.score >= n / 2 ? 'Good grasp — review the misses.' : 'Revisit the section above.';
+
+  container.innerHTML =
+    '<div class="quiz-wrap">' +
+      '<div class="quiz-title">Results</div>' +
+      '<div style="text-align:center;padding:1.25rem 0">' +
+        '<div style="font-size:2.8rem;font-weight:800;font-family:\'JetBrains Mono\',monospace;color:' + color + '">' +
+          state.score + '/' + n +
+        '</div>' +
+        '<div style="color:var(--text2);margin-top:0.5rem;font-size:0.875rem">' + msg + '</div>' +
+        '<button class="btn btn-ghost" style="margin-top:1.25rem" onclick="buildQuiz(\'' + type + '\')">↺ Retry</button>' +
+      '</div>' +
+    '</div>';
+}
+
+// ═══════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════
+(function init() {
+  ['fcfs', 'sjf', 'pri', 'rr'].forEach(function(t) { initTable(t); });
+  ['fcfs', 'sjf', 'pri', 'rr', 'mlq'].forEach(function(t) { buildQuiz(t); });
+})();
+</script>
+</body>
+</html>
